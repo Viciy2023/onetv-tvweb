@@ -1,0 +1,82 @@
+name: sync-tvweb
+
+on:
+  schedule:
+    # 每 6 小时自动检查上游仓库
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'overlay/**'
+      - 'scripts/**'
+      - '.github/workflows/sync-tvweb.yml'
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-tvweb
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Fetch upstream VonChange/utao web/tv-web
+        id: upstream
+        run: |
+          rm -rf utao-src upstream-tv-web
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/VonChange/utao.git utao-src
+          git -C utao-src sparse-checkout set web/tv-web
+          SHA=$(git -C utao-src rev-parse HEAD)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          mkdir -p upstream-tv-web
+          cp -a utao-src/web/tv-web/. upstream-tv-web/
+          rm -rf utao-src
+          echo "$SHA" > .upstream_sha
+          echo "upstream sha=$SHA"
+
+      - name: Compile, validate & publish changed data to R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_API_TOKEN: ${{ secrets.R2_API_TOKEN }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+        run: python scripts/pipeline.py --upload
+
+      - name: Commit state & upstream snapshot (skip CI)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no repo changes to commit"
+          else
+            git commit -m "chore(sync): 同步上游 $(cut -c1-8 .upstream_sha) 并更新 tv-web 产物 [skip ci]"
+            git push
+          fi
+
+      - name: Create failure issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "tv-web 同步流水线失败（$(date -u +%Y-%m-%dT%H:%MZ)）" \
+            --body "自动同步或校验失败，线上配置保持上一版本未覆盖。请查看运行日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true

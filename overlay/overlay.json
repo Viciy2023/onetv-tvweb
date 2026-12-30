@@ -1,0 +1,43 @@
+{
+  "baseline": {
+    "total": 809,
+    "cctv": 49,
+    "ws": 32,
+    "groups": 34
+  },
+  "group_name_overrides": {
+    "cctv2": "央视频超清"
+  },
+  "block_channel_names": {
+    "gdtv": [
+      "凤凰卫视资讯台",
+      "凤凰卫视中文台",
+      "凤凰卫视香港台",
+      "香港卫视"
+    ]
+  },
+  "extra_channels": {
+    "cctv2": [
+      {
+        "name": "CCTV16 4K",
+        "url": "https://www.yangshipin.cn/tv/home?pid=600099502"
+      },
+      {
+        "name": "CGTN法语频道",
+        "url": "https://www.yangshipin.cn/tv/home?pid=600084704"
+      },
+      {
+        "name": "CGTN俄语频道",
+        "url": "https://www.yangshipin.cn/tv/home?pid=600084758"
+      },
+      {
+        "name": "CGTN阿拉伯语频道",
+        "url": "https://www.yangshipin.cn/tv/home?pid=600084782"
+      },
+      {
+        "name": "CGTN西班牙语频道",
+        "url": "https://www.yangshipin.cn/tv/home?pid=600084744"
+      }
+    ]
+  }
+}
